@@ -31,6 +31,20 @@ The current GitHub workflows do not invoke lint; a green `Main Build` does not e
 `npm run format` runs oxfmt, version synchronization, and Rust formatting in sequence. `npm run format:check` checks both formatters without writing.
 Generated schemas under `src-tauri/gen/` remain tracked but are excluded from oxfmt; do not hand-edit them.
 
+## Low-risk popup maintenance (12.8.0)
+
+The Settings save callback remains stable across parent renders, so unrelated renders do not flush pending edits before the 100ms debounce.
+The existing serialized queue and close/unmount flush remain unchanged.
+Audio fallback polling retains the current snapshot when selection and every ordered endpoint field match.
+Popup resizing skips only the latest successful equal logical height; pending or failed requests are not reusable.
+DPI events invalidate that height and still request a refit and tray re-anchor.
+State-bound debug logging retains its `try_lock` gate and delegates to the existing forced append path.
+Log rotation thresholds, native polling, hardware writes, and preference schemas are unchanged.
+
+`src/App.optimizations.test.tsx` covers save timing, unchanged audio replies, endpoint changes, capped sizes, failed resizes, overlapping completions, and DPI refits.
+Rust logging tests verify enabled/disabled and contended-lock behavior through filesystem output.
+These checks measure avoided work, not native latency or real-device performance.
+
 ## Library upgrade log
 
 This dated log records the 2026-10-26 dependency migration, with frontend work preceding Tauri and Rust.

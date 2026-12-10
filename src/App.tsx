@@ -33,6 +33,29 @@ function mergeLastKnown(a: LastKnownValues, b: LastKnownValues): LastKnownValues
   return merged;
 }
 
+/** Compares ordered endpoint snapshots, including every field consumed by the UI.
+ * @param current Previously published snapshot, or null before the first fetch.
+ * @param next Latest backend snapshot.
+ * @returns Whether publishing next would leave the endpoint state unchanged.
+ */
+function sameAudioOutputState(current: AudioOutputState | null, next: AudioOutputState): boolean {
+  return (
+    current !== null &&
+    current.selectedDeviceId === next.selectedDeviceId &&
+    current.devices.length === next.devices.length &&
+    current.devices.every((device, index) => {
+      const other = next.devices[index];
+      return (
+        device.id === other.id &&
+        device.name === other.name &&
+        device.originalName === other.originalName &&
+        device.state === other.state &&
+        device.isBuiltIn === other.isBuiltIn
+      );
+    })
+  );
+}
+
 /** Root component: manages all app state (monitors, dark mode, volume, preferences)
  * and renders the main UI or settings panel. */
 function App() {
@@ -103,7 +126,9 @@ function App() {
     try {
       const outputState = await invoke<AudioOutputState>('get_audio_output_devices');
       if (requestVersion === audioOutputStateVersion.current) {
-        setAudioOutputState(outputState);
+        setAudioOutputState((current) =>
+          sameAudioOutputState(current, outputState) ? current : outputState,
+        );
       }
     } catch {
     } finally {
@@ -129,6 +154,12 @@ function App() {
       setLastKnown(prefs.lastKnownValues ?? {});
     } catch {}
   }, []);
+
+  /** Refreshes main-panel preferences and monitors after a settings save. */
+  const handlePreferencesSaved = useCallback(() => {
+    void fetchPreferences();
+    void fetchMonitors();
+  }, [fetchPreferences, fetchMonitors]);
 
   /** Fetches monitors, dark mode, and volume in a single parallel backend call. */
   const fetchAllState = useCallback(async () => {
@@ -274,13 +305,24 @@ function App() {
     const el = appRef.current;
     if (!el) return;
     const win = getCurrentWindow();
-    /** Sizes the window to content, capped at the current screen height. */
+    let appliedHeight: number | null = null;
+    let resizeRequest = 0;
+    /** Sizes the window to capped content, retaining only successful sizes for deduplication. */
     const fit = () => {
       const height = el.scrollHeight;
-      if (height > 0) {
-        const availableHeight = window.screen.availHeight || window.innerHeight;
-        void win.setSize(new LogicalSize(400, Math.min(height, availableHeight)));
-      }
+      if (height <= 0) return;
+      const availableHeight = window.screen.availHeight || window.innerHeight;
+      const targetHeight = Math.min(height, availableHeight);
+      if (targetHeight === appliedHeight) return;
+      // An in-flight resize can change the window; only the newest completion is reusable.
+      appliedHeight = null;
+      const request = ++resizeRequest;
+      void win
+        .setSize(new LogicalSize(400, targetHeight))
+        .then(() => {
+          if (request === resizeRequest) appliedHeight = targetHeight;
+        })
+        .catch((error) => console.error('Failed to resize popup:', error));
     };
     const observer = new ResizeObserver(fit);
     observer.observe(el);
@@ -288,6 +330,7 @@ function App() {
     // A DPI change alters devicePixelRatio: refit, then re-anchor to the moved tray icon.
     let dprQuery: MediaQueryList | null = null;
     const onDprChange = () => {
+      appliedHeight = null;
       fit();
       void invoke('reanchor_popup_window').catch(() => undefined);
       watchDpr();
@@ -301,6 +344,7 @@ function App() {
     watchDpr();
     // Same-DPR scaling changes (macOS "looks like" modes) only move the screen/tray.
     const onScreenChange = () => {
+      appliedHeight = null;
       fit();
       void invoke('reanchor_popup_window').catch(() => undefined);
     };
@@ -572,10 +616,7 @@ function App() {
       ) : settingsOpen ? (
         <SettingsPanel
           onClose={() => setSettingsOpen(false)}
-          onPreferencesSaved={() => {
-            fetchPreferences();
-            fetchMonitors();
-          }}
+          onPreferencesSaved={handlePreferencesSaved}
         />
       ) : (
         <div className='app-content'>

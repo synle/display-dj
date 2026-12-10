@@ -903,21 +903,7 @@ pub fn write_debug_log(state: &crate::AppState, message: &str) {
         return;
     }
 
-    let path = debug_log_path();
-
-    rotate_log_if_needed(&path, LogBoundary::Line);
-
-    let timestamp = chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f");
-    let line = ascii_log_text(&format!("[{}] {}\n", timestamp, message));
-
-    use std::io::Write;
-    if let Ok(mut file) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&path)
-    {
-        let _ = file.write_all(line.as_bytes());
-    }
+    write_debug_log_forced(message);
 }
 
 /// Test-only global lock that serializes any test which mutates the
@@ -1594,6 +1580,36 @@ mod tests {
             )
             .unwrap();
             assert!(!persisted.debug_logging);
+        });
+    }
+
+    /// State-bound logging preserves the gate and writes through the shared ASCII append path.
+    #[test]
+    fn write_debug_log_preserves_enabled_gate_and_ascii_output() {
+        with_temp_config_dir(|_| {
+            let state = crate::AppState::default();
+            state.preferences.lock().unwrap().debug_logging = false;
+            write_debug_log(&state, "disabled");
+            assert!(!debug_log_path().exists());
+
+            state.preferences.lock().unwrap().debug_logging = true;
+            write_debug_log(&state, "café → state-bound");
+            let text = std::fs::read_to_string(debug_log_path()).unwrap();
+            assert!(text.ends_with("caf  state-bound\n"));
+            assert_eq!(text.lines().count(), 1);
+            assert!(text.is_ascii());
+        });
+    }
+
+    /// A contended preference lock drops logging rather than blocking the caller.
+    #[test]
+    fn write_debug_log_skips_contended_preferences() {
+        with_temp_config_dir(|_| {
+            let state = crate::AppState::default();
+            let mut guard = state.preferences.lock().unwrap();
+            guard.debug_logging = true;
+            write_debug_log(&state, "contended");
+            assert!(!debug_log_path().exists());
         });
     }
 
