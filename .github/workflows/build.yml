@@ -46,6 +46,7 @@ jobs:
             artifact_name: Linux (ARM64)
 
     runs-on: ${{ matrix.platform }}
+    timeout-minutes: ${{ startsWith(matrix.platform, 'macos-') && 30 || 360 }}
 
     steps:
       - uses: actions/checkout@v7
