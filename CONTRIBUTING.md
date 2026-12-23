@@ -43,7 +43,7 @@ Backend (Rust): #[tauri::command] wrappers
 core/ (vendored platform code)
 ```
 
-- `src-tauri/src/{display,dark_mode,volume,wallpaper}.rs` — thin async Tauri-command wrappers around `core::*`. Commands taking `State<'_, AppState>` must be async; offload blocking work with `spawn_blocking` (see the macOS Tray Icon Pitfall in [FEATURES.md](FEATURES.md#macos-tray-icon-pitfall-critical)). The existing synchronous `get_preferences` reader is a legacy exception.
+- `src-tauri/src/{display,dark_mode,volume,wallpaper}.rs` — thin Tauri-command wrappers around `core::*`. See [FEATURES.md](FEATURES.md#macos-tray-icon-pitfall-critical) for the stateful-command and blocking-work constraints.
 - `src-tauri/src/core/` — platform mechanisms and shared display types, with vendored sources plus local audio, DPI, loudness, shell-action, Linux desktop, and Windows child-process extensions. See [VENDORING.md](VENDORING.md); current Tauri comes from crates.io, not a vendored crate patch.
 - Other backend modules: `config.rs` (preferences), `tray.rs` (tray menu + shortcut dispatch), `tray_icon.rs`, `keep_awake.rs`, `sidecar_cache.rs` (5-min TTL cache), `overlay.rs` (soft-overlay brightness fallback), `crash_log.rs`, `tiling/`.
 - Windows builds embed `windows-app-manifest.xml` through `build.rs` at `asInvoker` integrity. Preserve the Common Controls v6 dependency, and keep `tile-snap-overlay-*` plus `overlay-*` covered by Tauri capabilities so their event listeners can receive render state.

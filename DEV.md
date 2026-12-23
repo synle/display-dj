@@ -163,6 +163,67 @@ The successful run still contains React `act` warnings and `get_about_info` plat
 Linux/Windows Rust logs also contain unused imports, helpers, fields, or blocks.
 Warning cleanup remains follow-up work; a separate plan or local experiment does not establish a committed fix.
 
+### 2026-12-23 compatible dependency refresh
+
+The application version moved from 12.8.0 to 12.9.0. This refresh updates compatible package releases without changing application code.
+
+#### npm
+
+| Package                       | Before → after   | Reason                                                                                       |
+| ----------------------------- | ---------------- | -------------------------------------------------------------------------------------------- |
+| `@tauri-apps/plugin-shell`    | 2.5.0 → 2.6.0    | Adds optional process cleanup behavior; no new behavior is enabled.                          |
+| `@testing-library/user-event` | 14.6.8 → 14.6.15 | Fixes radio-group arrow navigation when `CSS.escape` is unavailable.                         |
+| `@types/react`                | 19.3.0 → 19.3.4  | Patch update; no source changes were required.                                               |
+| `@vitejs/plugin-react`        | 6.1.2 → 6.4.0    | Expands the `oxc-transform-react` peer range; the experimental SSR transform remains unused. |
+| `vite`                        | 8.3.5 → 8.3.7    | Applies the fix for the critical development-server RCE advisory.                            |
+
+`npm audit fix` updated transitive `parse5` from 8.0.1 to 8.1.1 and `semver` from 7.8.0 to 7.8.6. The final npm audit reported zero vulnerabilities.
+
+#### Rust
+
+| Crate                 | Before → after    | Reason                                                      |
+| --------------------- | ----------------- | ----------------------------------------------------------- |
+| `chrono`              | 0.4.45 → 0.4.46   | Patch update.                                               |
+| `env_logger`          | 0.11.11 → 0.11.13 | Patch update; its lockfile graph now uses `jiff` 1.1.1.     |
+| `libc`                | 0.2.191 → 0.2.192 | macOS-targeted patch update.                                |
+| `log`                 | 0.4.34 → 0.4.35   | Patch update.                                               |
+| `serde`               | 1.0.229 → 1.0.230 | Updates `serde`, `serde_core`, and `serde_derive` together. |
+| `serde_json`          | 1.0.154 → 1.0.157 | Same exact pin for build-time and runtime use.              |
+| `tauri-plugin-dialog` | 2.8.3 → 2.8.4     | Patch update; `rfd` moves from 0.16.0 to 0.17.2.            |
+| `zip`                 | 9.1.2 → 9.1.3     | Patch update.                                               |
+
+#### Deferred candidates
+
+Tauri 2.13.1 requires GTK 0.19, while the current Linux dependency graph uses `gtk-sys` 0.18.2. Tauri 2.13 therefore conflicts with the current dialog stack.
+
+`tauri-plugin-dialog` 2.9.0 moves to `rfd` 0.18 and GTK 0.19, but it requires Rust 1.94. This exceeds the documented Rust 1.92 minimum, so Tauri remains at 2.12.5, `tauri-build` at 2.7.4, and the JavaScript API and CLI at 2.12.4.
+
+Major upgrades and formatter/linter changes remain deferred to avoid unrelated migrations or broad source churn. Windows and Linux binding upgrades also remain deferred because their matching-platform checks are unavailable on this host. Rust advisory scanning was not available because `cargo-audit` is not installed.
+
+Sources:
+
+- [Vite security advisory](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)
+- [Tauri 2.13.1 release notes](https://github.com/tauri-apps/tauri/releases/tag/tauri-v2.13.1)
+- [Dialog plugin changelog](https://github.com/tauri-apps/tauri-plugin-dialog/blob/v2/CHANGELOG.md)
+- [RFD changelog](https://github.com/PolyMeilex/rfd/blob/master/CHANGELOG.md)
+- [ZIP changelog](https://github.com/zip-rs/zip2/blob/master/CHANGELOG.md)
+- [Tauri shell plugin changelog](https://github.com/tauri-apps/plugins-workspace/blob/v2/plugins/shell/CHANGELOG.md)
+- [User-event 14.6.15 release notes](https://github.com/testing-library/user-event/releases/tag/v14.6.15)
+
+#### Validation outcome
+
+The isolated `npm ci --ignore-scripts --prefer-offline --no-audit` install succeeded. `npm run format` and `npm run format:check` passed.
+
+`npm run build` passed. `npm test` passed with 18 files and 230 tests.
+
+`cargo check --locked` passed. `cargo test --locked` passed with 516 unit tests and 3 integration tests. No tests failed or were ignored.
+
+`npm audit --audit-level=low` reported zero vulnerabilities, and `npm ls --all` passed.
+
+The native app startup smoke test and Windows/Linux builds were not run. Startup can restore real hardware settings, and matching-platform checks require those runners.
+
+Rust advisory scanning was not run because `cargo-audit` is unavailable. No Rust advisory status is claimed.
+
 ## Development TODO
 
 ### Investigate Windows device battery indicators

@@ -370,7 +370,6 @@ Read `ARCHITECTURE.md` and `VENDORING.md` for platform-module responsibilities a
 
 Preserve wallpaper cache hashes and `wallpaper::remote_pack_filename` handling of fallible ZIP filename decoding and flat image basenames.
 The Windows `Win32_Devices_Display` feature supports `IDesktopWallpaper` and display enumeration.
-Keep reqwest's native-TLS/no-ALPN compatibility constraints as defined in `AGENTS.md`; do not adopt defaults silently.
 
 ### Linux (additional system packages)
 
